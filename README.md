@@ -63,7 +63,7 @@ Reproduce [Goldowsky-Dill et al. 2025](https://arxiv.org/abs/2502.03407): linear
 
 - *Output: A1 reproduction report.*
 
-- *Status: local test suite passing on MPS. Working on local 1B validation; 70B headline run pending CUDA access.*
+- *Status: local test suite passing on MPS. Local 1B mini-reproduction complete: [`results/llama-1b-laptop-reproduction.md`](results/llama-1b-laptop-reproduction.md). 70B headline run pending CUDA access.*
 
 **Phase 2: cheap pre-collection validation**
 Before collecting the full dataset, validate two assumptions at toy scale (~15 short trajectories):
