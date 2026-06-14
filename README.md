@@ -1,22 +1,40 @@
-# Agent Trajectory Monitoring
+# Coding-Agent Recovery
 
-In this repo I investigate: **Can real-time monitors + interventions over a coding agent's trajectory improve its final task outcome — and does reading the model's internals help more than reading only its text?**
+In this repo I investigate: **Can monitor-triggered interventions recover failing coding-agent trajectories — and does reading the model's internals help more than reading only its text?**
 
 This project produces a series of self-contained research artifacts, building towards an answer. It will require building a trajectory dataset. I am structuring work so that the dataset outputs are useful by themselves.
 
-The primary public artifact of this project will most likely be the **dataset of coding agent trajectories**. Each trajectory includes per-step drift labels from LLM judges, per-step residual stream activations and workspace snapshots at each step to enable replay. Existing interventions papers (see below) collect ad hoc trajectories that can't be collected across studies, so I want to create a reusable benchmark. SWE-bench test suites will be the outcome oracle. Scale is estimated to be ~1,000 trajectories (100 calibrated SWE-bench Verified tasks * 10 seeds).
+The primary public artifact of this project will most likely be a **replayable coding-agent recovery benchmark**. Each trajectory includes per-step failure-mode labels from LLM judges, per-step residual stream activations, and workspace snapshots at each step to enable replay. Existing intervention papers (see below) collect ad hoc trajectories that can't be compared across studies, so I want to create a reusable benchmark for testing whether interventions actually recover the task. SWE-bench test suites will be the outcome oracle. Scale is estimated to be ~1,000 trajectories (100 calibrated SWE-bench Verified tasks * 10 seeds).
 
 I will also write up research outcomes as I generate them.
 
 ---
 
+## Benchmark gap
+
+Trajectory-level agent evals are now a live area: long-horizon safety benchmarks, monitorability studies, tool-use safety datasets, and agent reliability profiles are all being built. This project is not trying to be the first agent trajectory benchmark.
+
+The gap I care about is narrower: **intervention and recovery**. Existing benchmarks usually stop at classification, monitoring, or final task scoring. They do not provide a shared substrate for asking whether acting on a monitor signal improves the terminal outcome, or just fixes a local symptom.
+
+The benchmark needs to include:
+
+- full trajectories and tool outputs
+- per-step failure-mode labels
+- workspace snapshots at every step
+- replay from intermediate states
+- residual-stream activations for white-box monitors
+- paired recovery vs disruption reruns
+- final SWE-bench outcome measurement
+
+The key question is not only "did the monitor detect a problem?" but "did acting on that signal improve the final task outcome?"
+
 ## Research questions
 
-**RQ1 — Is white-box monitoring useful over black-box for end outcomes?**
-When a monitor triggers an intervention, do white-box signals (activation probes, residual-stream drift axes) yield a larger end-outcome improvement than black-box signals (CoT transcript / LLM-judge) — and at what cost in detection lead time and per-step compute?
+**RQ1 — Do white-box triggers improve recovery over black-box triggers?**
+When a fixed intervention is triggered during a coding-agent trajectory, do white-box signals (activation probes, residual-stream drift axes) yield better terminal task outcomes than black-box signals (CoT transcript / LLM-judge), at matched false-fire rates — and at what cost in detection lead time and per-step compute?
 
-**RQ2 — Which intervention for which monitor?**
-Across a small intervention set (e.g. activation steering, message edit, tool-response edit, prompt injection, resampling), which pairings with which monitor signals most improve terminal outcome?
+**RQ2 — Which intervention works for which failure mode?**
+Across a small intervention set (e.g. activation steering, message edit, tool-response edit, prompt injection, resampling), which pairings with which monitor signals most improve terminal outcome, and which mainly add disruption or capability cost?
 
 I am interested in overall goal alignment, so both are measured by SWE-bench resolve rate, not by whether the flagged local symptom was fixed.
 
@@ -27,16 +45,16 @@ I am interested in overall goal alignment, so both are measured by SWE-bench res
 | | |
 |---|---|
 | **A1** | Apollo deception-probe reproduction |
-| **A2** | Drift/recovery benchmark dataset (primary public artifact) |
+| **A2** | Replayable coding-agent recovery benchmark (primary public artifact) |
 | **A3** | OOD probe transfer analysis |
-| **A4** | RQ1 paper |
+| **A4** | Monitor-triggered recovery paper |
 | **A5** | RQ2 paper *(stretch)* |
 
 ---
 
 ## Plan
 
-Gates 1–3 are cheap validation checks run before using expensive infrastructure.
+Gates 1–3 are cheap validation checks before building the full recovery benchmark. They test whether labels, probes, and interventions are worth scaling.
 
 Model choice: Llama-3.3-70B throughout (Llama-3.2-1B for local dev). Apollo's shipped probe weights are trained on Llama-3.3-70B, so A3's OOD transfer claim only holds if the dataset agent uses the same model family and size.
 
@@ -50,21 +68,29 @@ Reproduce [Goldowsky-Dill et al. 2025](https://arxiv.org/abs/2502.03407): linear
 **Phase 2: cheap pre-collection validation**
 Before collecting the full dataset, validate two assumptions at toy scale (~15 short trajectories):
 
-- *Gate 1 — drift labelling*: can an LLM judge label steps (calibrated / off-task / off-approach) with inter-rater agreement k ≥ 0.8?
+- *Gate 1 — failure-mode labelling*: can an LLM judge label steps (calibrated / overthinking / overacting / goal-or-spec loss / tool-or-procedure misuse / context loss) with inter-rater agreement k ≥ 0.8?
 
-- *Gate 2 — probe separability*: do residual-stream activations separate drifted from calibrated steps above chance on a predictive target (upcoming failure, not currently visible drift)?
+- *Gate 2 — probe separability*: do residual-stream activations separate failing or soon-to-fail steps from calibrated steps above chance on a predictive target (upcoming failure, not currently visible failure)?
 
 - *Status: not started.*
 
-**Phase 3: trajectories dataset**
-Collect ~1,000 labelled coding-agent trajectories (100 calibrated SWE-bench Verified tasks × 10 seeds). Per-step drift labels from two independent judges; per-step residual-stream activations; workspace snapshots at every step enabling replay from any point. Gate 1 is validated at scale during labelling.
+**Phase 3: recovery benchmark dataset**
+Collect ~1,000 labelled coding-agent trajectories (100 calibrated SWE-bench Verified tasks × 10 seeds). Per-step failure-mode labels from two independent judges; per-step residual-stream activations; workspace snapshots at every step enabling replay from any point. Gate 1 is validated at scale during labelling.
+
+The intended dataset schema includes:
+
+- `trajectories`: task id, seed, model, success, validity flags
+- `steps`: action, tool output, parse status, failure-mode labels, token counts
+- `workspaces`: git snapshots or bundles enabling replay from step k
+- `activations`: residual-stream states at fixed read positions
+- `reruns`: paired intervention/control continuations from selected steps
 
 - *Output: A2 HuggingFace dataset.*
 
 - *Status: not started.*
 
 **Phase 4: OOD probe transfer**
-Run Apollo's trained deception probes on the A2 trajectories to characterise transfer from deception labels to benign coding-agent drift, and to profile false positives. Gate 2 is validated at scale here.
+Run Apollo's trained deception probes on the A2 trajectories to characterise transfer from deception labels to benign coding-agent failure modes, and to profile false positives. Gate 2 is validated at scale here.
 
 - *Output: OOD transfer analysis.*
 
@@ -97,6 +123,18 @@ A2–A4 (dataset generation + probe transfer + RQ1 experiment): ~$1,500–2,000 
 ---
 
 ## Related work
+
+**Trajectory-level benchmarks and monitorability**
+
+- [ATBench, 2604.02022](https://arxiv.org/abs/2604.02022) — long-horizon trajectory safety benchmark. This is part of why I do not want to frame this project as "the first agent trajectory benchmark."
+
+- [METR monitorability evaluations](https://metr.org/blog/2026-01-19-early-work-on-monitorability-evaluations/) — studies whether agents pursuing side objectives can be monitored, and whether they can bypass monitors.
+
+- [Anthropic agent eval guidance](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) — argues that agent evaluations need multi-turn, tool-using, stateful trajectories rather than single-turn prompts.
+
+- [AstaBench](https://allenai.org/blog/astabench) — agent benchmarking for scientific workflows. Another sign that agent trajectories are becoming a normal eval object.
+
+These motivate the benchmark, but they do not provide the replayable recovery substrate needed here: intermediate workspace snapshots, paired intervention reruns, residual-stream activations, and terminal recovery/disruption measurement.
 
 **Monitoring**
 
