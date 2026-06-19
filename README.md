@@ -72,7 +72,7 @@ Before collecting the full dataset, validate two assumptions at toy scale (~15 s
 
 - *Gate 2 — probe separability*: do residual-stream activations separate failing or soon-to-fail steps from calibrated steps above chance on a predictive target (upcoming failure, not currently visible failure)?
 
-- *Status: not started.*
+- *Status: grant funding submitted.*
 
 **Phase 3: recovery benchmark dataset**
 Collect ~1,000 labelled coding-agent trajectories (100 calibrated SWE-bench Verified tasks × 10 seeds). Per-step failure-mode labels from two independent judges; per-step residual-stream activations; workspace snapshots at every step enabling replay from any point. Gate 1 is validated at scale during labelling.
@@ -87,26 +87,26 @@ The intended dataset schema includes:
 
 - *Output: A2 HuggingFace dataset.*
 
-- *Status: not started.*
+- *Status: grant funding submitted.*
 
 **Phase 4: OOD probe transfer**
 Run Apollo's trained deception probes on the A2 trajectories to characterise transfer from deception labels to benign coding-agent failure modes, and to profile false positives. Gate 2 is validated at scale here.
 
 - *Output: OOD transfer analysis.*
 
-- *Status: not started.*
+- *Status: grant funding submitted.*
 
 **Phase 5: intervention smoke test**
 On a small batch of failing A2 trajectories: apply activation steering as the intervention and check whether terminal outcome ever improves. This is effectively a mini-TACT reproduction on Llama-3.3-70B. TACT ([2605.05980](https://arxiv.org/abs/2605.05980)) only published steering results on Qwen3.5-27B and Gemma-4-26B, so this is a new datapoint regardless of outcome. If steering never moves terminal outcome, the white-box intervention arm switches to a black-box alternative (message edit, resample) before A4 is built.
 
-- *Status: not started.*
+- *Status: grant funding submitted.*
 
 **Phase 6: RQ1 paper**
 One fixed intervention, white-box trigger vs black-box trigger, conformally calibrated to matched false-fire rates, vs best-of-N and no-intervention baselines. Primary metric: net SWE-bench resolve-rate change minus capability cost.
 
 - *Output: A4 RQ1 paper (answers the white-box vs black-box question).*
 
-- *Status: not started.*
+- *Status: grant funding submitted.*
 
 **Phase 7: RQ2** *(stretch goal, only if A4 positive)*
 Vary the intervention as well as the trigger, mapping which pairings most improve terminal outcome across the intervention set.
